@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fourier · Taller de dibujo</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1320px;padding:0 4%;background:#0c1016;color:#edf2fa;font:15px system-ui,sans-serif;color-scheme:dark}
+header,.row,footer,label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:24px 0}h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-1px}h2{font-size:18px}
+button,select,input[type=number]{background:#202834;color:inherit;border:1px solid #35404f;border-radius:10px;padding:11px 14px;font:600 14px system-ui;cursor:pointer}
+button:hover,select:hover{border-color:#70e5dc}button:disabled{opacity:.42;cursor:default}
+.primary{background:#66eddb;color:#092422;border-color:transparent}.primary:hover{background:#9df7ec}
+main{display:grid;grid-template-columns:1fr 308px;gap:18px}
+article,aside,details{min-width:0}article,aside,dialog,details{background:#141a23;border:1px solid #2a3340;border-radius:18px;overflow:hidden}
+article{display:flex;flex-direction:column}
+.stage,#pad{background:radial-gradient(#263141 1px,transparent 1.3px) center/23px 23px,#090e15}
+.stage{position:relative;flex:1;min-height:480px}
+#view{position:absolute;width:100%;height:100%}
+.legend{position:absolute;left:20px;top:17px;display:flex;gap:16px;font-size:12px;color:#afbdcf;pointer-events:none}
+.legend span:before{content:'';display:inline-block;background:var(--c);width:14px;height:3px;border-radius:4px;vertical-align:middle;margin-right:6px}
+footer{padding:16px;gap:15px}input{accent-color:#62e5d6;cursor:pointer}input[type=range]{width:100%;margin:10px 0;min-width:40px}
+#play{min-width:104px}small,output,summary{color:#aebdce}output,b,code{font:14px monospace;color:#75ebdd}
+aside{padding:22px}section{margin:19px 0;border-bottom:1px solid #303845;padding-bottom:17px}
+select{width:100%;margin-top:10px}input[type=number]{width:81px;text-align:center;color:#71eada;font:19px monospace;padding:6px}
+label{margin:10px 0;font-size:14px}input[type=checkbox]{width:18px;height:18px;margin:0}
+#new{width:100%;margin-top:12px}summary{cursor:pointer;padding:16px 20px;font-weight:600}details{margin:18px 0 30px}details div{padding:0 22px 22px;line-height:1.65;max-width:940px}p{color:#b7c4d4;margin:10px 0}dialog{width:min(650px,96vw);padding:20px;overflow:auto}dialog::backdrop{background:#02050ac9}#pad{display:block;width:100%;height:min(52vh,440px);border-radius:12px;touch-action:none;cursor:crosshair;margin:14px 0}#stats{margin-top:20px}#bars{width:100%;height:56px;margin-top:12px}#brand{display:flex;align-items:center;gap:11px}#brand small{border-left:1px solid #394553;padding-left:13px}
+@media(max-width:850px){main{grid-template-columns:1fr}.stage{min-height:clamp(310px,48vh,540px)}header{padding:15px 0}#brand small{display:none}footer{gap:8px;padding:10px}button,#play{min-width:0;padding:10px;font-size:13px}.legend{top:10px;left:12px}aside{padding:16px}section{margin:12px 0}dialog .row{flex-wrap:wrap}}
+</style>
+<header><div id="brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="#64ebd9" stroke-width="2"><circle cx="16" cy="23" r="13"/><circle cx="26" cy="15" r="8"/><path d="M16 23L26 15L33 19"/><circle cx="33" cy="19" r="3" fill="#64ebd9"/></svg><h1>Fourier</h1><small>Taller de dibujo</small></div><button class="primary draw">＋ Dibujar modelo</button></header>
+<main><article>
+<div class="stage"><canvas id="view"></canvas><div class="legend"><span style="--c:#62ecdf">Trazo</span><span style="--c:#ffbf72">Palancas</span><span style="--c:#76889d">Modelo</span></div></div>
+<footer><button id="reset" title="Volver al inicio" aria-label="Volver al inicio">↺</button><button id="play">Ⅱ Pausar</button><input id="time" aria-label="Posición en el ciclo" type="range" min="0" max="10000"><output id="pct">0%</output></footer>
+</article><aside>
+<h2>Configuración</h2>
+<section><small>Modelo</small><select id="model" aria-label="Modelo"><option>Gato</option><option>Estrella</option><option>Corazón</option><option>Mariposa</option><option disabled>Mi dibujo</option></select>
+<button id="new" class="draw">Dibujar a mano alzada</button></section>
+<section><label>Palancas <input id="count" type="number" min="1" max="511" value="24"></label>
+<input id="arms" aria-label="Número de palancas" type="range" min="1" max="511" value="24">
+<div class="row"><small>1</small><small>511</small></div>
+<label>Velocidad <output id="rate">1×</output></label><input id="speed" aria-label="Velocidad" type="range" min="-3" max="3" value="0" step=".25"></section>
+<label>Mostrar modelo<input type="checkbox" id="guide" checked></label>
+<label>Mostrar palancas<input type="checkbox" id="links" checked></label>
+<label>Mostrar círculos<input type="checkbox" id="rings" checked></label>
+<div id="stats" class="row"><small>Error RMS relativo</small><output id="err"></output></div>
+<canvas id="bars" width="520" height="112" aria-label="Amplitudes ordenadas de mayor a menor"></canvas>
+<small>Amplitudes de las primeras 40 palancas (escala de raíz cuadrada). Las activas aparecen en turquesa.</small>
+</aside></main>
+<details><summary>¿Cómo transforma Fourier el dibujo en palancas?</summary><div>
+<h2>1. Del lápiz a los números complejos</h2>
+<p>La función <code>sample</code> toma 512 puntos equidistantes a lo largo del trazo. Así, detener el lápiz en una esquina no le da más peso. Cada punto se guarda como z = x + iy, con el eje vertical positivo hacia arriba.</p>
+<h2>2. Medir cada giro</h2>
+<p><code>dft</code> multiplica cada muestra por un giro inverso y calcula el promedio. Si la frecuencia coincide con uno de los movimientos del dibujo, ese movimiento queda fijo y sobrevive al promedio. El resto se cancela al sumar el ciclo completo.</p>
+<code>Cₖ = (1/N) Σ zₙ exp(−i 2πkn/N)</code>
+<p>El término C₀ es el promedio de los puntos y sirve de anclaje. Cada coeficiente restante da una longitud |Cₖ| y un ángulo inicial arg(Cₖ). La frecuencia k indica cuántas vueltas da la palanca por ciclo. Un valor negativo indica giro horario.</p>
+<h2>3. Sumar las palancas</h2>
+<p><code>tip</code> parte del anclaje. Cada extremo se convierte en el origen de la palanca siguiente. Los ángulos se miden respecto del eje horizontal fijo. Para una fracción t del ciclo, el ángulo es φₖ + 2πkt.</p>
+<code>x += r cos(φₖ + 2πkt) &nbsp; y += r sin(φₖ + 2πkt)</code>
+<p><code>rebuild</code> selecciona las mayores amplitudes y precalcula la curva para que se pueda avanzar y retroceder. El error RMS relativo compara la raíz del promedio de las distancias al cuadrado con el radio RMS del modelo centrado. Por la identidad de Parseval equivale a la raíz de la fracción de energía omitida, excluido C₀.</p>
+<p>Prueba la estrella con 1, 2 y 12 palancas. Con una sola se obtiene un círculo. Observa cómo el segundo giro introduce las puntas y los siguientes las afinan. Con 511 palancas se recuperan las 512 muestras, dentro de la precisión numérica.</p>
+</div></details>
+<dialog id="editor"><div class="row"><h2>Dibuja tu modelo</h2><button id="cancel">Cancelar</button></div>
+<p>Usa el ratón o el dedo. Cada trazo nuevo reemplaza al anterior.</p>
+<canvas id="pad"></canvas>
+<label>Unir los extremos con una recta<input id="closePath" type="checkbox" checked></label>
+<small id="hint">La línea punteada indica el cierre del ciclo.</small>
+<div class="row" style="margin-top:17px"><button id="clear">Borrar</button><button class="primary" id="apply" disabled>Animar dibujo</button></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), N=512, tau=2*Math.PI;
+const view=$('view'), ctx=view.getContext('2d'), pad=$('pad'), pen=pad.getContext('2d');
+let points, anchor, spectrum, active, curve, custom, phase=.68, playing=true, previous=0;
+const shapes=[
+'M 115 335 C 25 335 19 275 53 252 C 81 234 101 258 85 267 C 55 269 64 307 115 299 Q 99 250 129 200 Q 150 169 146 150 Q 108 124 120 89 L 113 30 Q 115 22 162 57 Q 189 46 222 57 Q 264 18 266 33 L 263 91 Q 277 127 241 151 Q 239 175 267 217 Q 289 256 270 304 Q 300 333 263 335 L 229 335 Q 209 332 222 309 L 218 250 L 206 310 Q 219 338 190 335 L 170 335 Q 153 333 164 312 L 159 259 L 153 307 Q 165 336 141 335 Z',
+'M 0 -150 L 35 -48 143 -46 57 18 88 121 0 60 -88 121 -57 18 -143 -46 -35 -48 Z',
+'M 0 130 C -300 -80 -80 -200 0 -90 C 80 -200 300 -80 0 130 Z',
+'M 0 0 C 195 -260 235 -35 100 10 C 210 80 50 205 0 35 C -50 205 -210 80 -100 10 C -235 -35 -195 -260 0 0 Z'];
+function example(i){
+ const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+ p.setAttribute('d',shapes[i]);const L=p.getTotalLength();
+ return Array.from({length:2048},(_,j)=>{const v=p.getPointAtLength(j*L/2048);return [v.x,v.y]});
+}
+// Interpolación por longitud acumulada. El último segmento cierra el ciclo.
+function sample(raw){
+ const path=[...raw,raw[0]], dist=[0];
+ for(let j=1;j<path.length;j++)dist.push(dist[j-1]+Math.hypot(path[j][0]-path[j-1][0],path[j][1]-path[j-1][1]));
+ let j=1;
+ return Array.from({length:N},(_,n)=>{
+  const s=n*dist.at(-1)/N;
+  while(dist[j]<=s)j++;
+  const f=(s-dist[j-1])/(dist[j]-dist[j-1]);
+  const [x,y]=path[j-1].map((a,i)=>a+f*(path[j][i]-a));
+  return {x,y:-y};
+ });
+}
+// Transformada discreta directa. Cada producto complejo se separa en dos partes reales.
+function dft(data){
+ return Array.from({length:N},(_,m)=>{
+  const k=m>N/2?m-N:m;
+  let re=0,im=0;
+  data.forEach(({x,y},n)=>{
+   const a=tau*k*n/N, c=Math.cos(a), s=Math.sin(a);
+   re+=x*c+y*s;
+   im+=y*c-x*s;
+  });
+  re/=N; im/=N;
+  return {k,x:re,y:im,r:Math.hypot(re,im),phi:Math.atan2(im,re)};
+ });
+}
+function loadModel(){
+ const i=$('model').selectedIndex;
+ points=sample(i===4?custom:example(i));
+ [anchor,...spectrum]=dft(points);
+ spectrum.sort((a,b)=>b.r-a.r);
+ rebuild();
+}
+// Síntesis. Si existe la función draw, también dibuja cada eslabón.
+function tip(t,draw){
+ let {x,y}=anchor;
+ for(const {k,r,phi} of active){
+  const a=phi+tau*k*t, u=x+r*Math.cos(a), v=y+r*Math.sin(a);
+  if(draw)draw(x,y,u,v,r);
+  x=u;y=v;
+ }
+ return {x,y};
+}
+function rebuild(){
+ const m=+$('arms').value;
+ active=spectrum.slice(0,m);
+ curve=Array.from({length:4097},(_,j)=>tip(j/4096));
+ const energy=list=>list.reduce((sum,p)=>sum+p.r*p.r,0);
+ $('err').value=(100*Math.sqrt(energy(spectrum.slice(m))/energy(spectrum))).toFixed(2)+' %';
+ const g=$('bars').getContext('2d');g.clearRect(0,0,520,112);
+ spectrum.slice(0,40).forEach(({r},i)=>{
+  g.fillStyle=i<m?'#60dfd0':'#48556a';g.fillRect(i*13,112,9,-Math.max(3,108*Math.sqrt(r/spectrum[0].r)));
+ });
+ fit();
+}
+let zoom,ox,oy;
+function fit(){
+ const all=points.concat(curve), xs=all.map(p=>p.x),ys=all.map(p=>p.y);
+ const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...ys),h=Math.max(...ys);
+ zoom=.81*Math.min(view.clientWidth/(r-l),(view.clientHeight-38)/(h-b));
+ ox=view.clientWidth/2-zoom*(l+r)/2;oy=view.clientHeight/2+16+zoom*(h+b)/2;
+}
+function size(canvas,g){
+ const d=Math.min(2,devicePixelRatio);
+ canvas.width=Math.round(canvas.clientWidth*d);canvas.height=Math.round(canvas.clientHeight*d);
+ g.setTransform(d,0,0,d,0,0);
+}
+new ResizeObserver(()=>{size(view,ctx);fit()}).observe(view);
+function render(){
+ const g=ctx;
+ g.clearRect(0,0,view.clientWidth,view.clientHeight);
+ g.save();g.translate(ox,oy);g.scale(zoom,-zoom);g.lineJoin=g.lineCap='round';
+ function line(color,width){g.strokeStyle=color;g.lineWidth=width/zoom;g.stroke()}
+ function circle(x,y,r,color){g.beginPath();g.arc(x,y,r,0,tau);g.fillStyle=color;g.fill()}
+ if($('guide').checked){
+  g.beginPath();for(const p of points)g.lineTo(p.x,p.y);g.closePath();line('#58677b',1.5);
+ }
+ const end=tip(phase,(x,y,u,v,r)=>{
+  if(r*zoom<.25)return;
+  if($('rings').checked){g.beginPath();g.arc(x,y,r,0,tau);line('#a1b8d244',1)}
+  if($('links').checked){
+   g.beginPath();g.moveTo(x,y);g.lineTo(u,v);line('#ffbe79',2);
+   if(r*zoom>3){circle(x,y,4/zoom,'#ffd098');circle(x,y,2/zoom,'#17202e')}
+  }
+ });
+ g.beginPath();
+ for(let j=0;j<=phase*4096;j++)g.lineTo(curve[j].x,curve[j].y);
+ g.lineTo(end.x,end.y);g.shadowColor='#26e8e5';g.shadowBlur=9;line('#57f9e5',2.4);
+ circle(end.x,end.y,4.3/zoom,'white');g.restore();
+ $('time').value=phase*10000;$('pct').value=Math.floor(phase*100)+'%';
+}
+function run(on){playing=on;$('play').textContent=on?'Ⅱ Pausar':'▶ Iniciar';previous=0}
+function frame(now){
+ if(playing&&!$('editor').open&&previous)phase=(phase+Math.min(80,now-previous)*2**Number($('speed').value)/16000)%1;
+ previous=now;render();requestAnimationFrame(frame);
+}
+$('play').onclick=()=>run(!playing);
+$('reset').onclick=()=>phase=0;
+$('time').oninput=e=>{run(false);phase=e.target.value/10000};
+$('speed').oninput=e=>$('rate').value=+(2**e.target.value).toFixed(3)+'×';
+$('arms').oninput=e=>{$('count').value=e.target.value;rebuild()};
+$('count').oninput=e=>{if(e.target.value&&e.target.validity.valid){$('arms').value=e.target.value;rebuild()}};
+$('count').onchange=e=>{e.target.value=Math.max(1,Math.min(511,Math.round(+e.target.value)));$('arms').value=e.target.value;rebuild()};
+$('model').onchange=()=>{phase=0;loadModel();run(true)};
+// Editor de un trazo continuo. El regreso inverso evita una recta en dibujos abiertos.
+let raw=[],pointer=null;
+function preview(){
+ pen.clearRect(0,0,pad.width,pad.height);
+ const valid=raw.some(([x,y])=>Math.hypot(x-raw[0][0],y-raw[0][1])>4);
+ $('apply').disabled=!valid;
+ if(!raw.length)return;
+ pen.beginPath();raw.forEach(p=>pen.lineTo(...p));pen.lineWidth=2.5;pen.strokeStyle='#66eddb';pen.stroke();
+ if($('closePath').checked){
+  pen.beginPath();pen.moveTo(...raw.at(-1));pen.lineTo(...raw[0]);pen.setLineDash([4,5]);pen.strokeStyle='#ffbe79';pen.stroke();pen.setLineDash([]);
+ }
+}
+document.querySelectorAll('.draw').forEach(btn=>btn.onclick=()=>{
+ $('editor').showModal();size(pad,pen);raw=[];pointer=null;preview();
+});
+function add(e){
+ const box=pad.getBoundingClientRect();
+ raw.push([Math.max(0,Math.min(box.width,e.clientX-box.left)),Math.max(0,Math.min(box.height,e.clientY-box.top))]);preview();
+}
+pad.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);raw=[];add(e)};
+pad.onpointermove=e=>{if(pointer===e.pointerId)add(e)};
+pad.onpointerup=pad.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null};
+$('closePath').onchange=e=>{$('hint').textContent=e.target.checked?'La línea punteada indica el cierre del ciclo.':'La punta regresará por el mismo camino.';preview()};
+$('clear').onclick=()=>{raw=[];preview()};
+$('cancel').onclick=()=>$('editor').close();
+$('apply').onclick=()=>{
+ custom=$('closePath').checked?raw:raw.concat([...raw].reverse());
+ $('editor').close();$('model').options[4].disabled=false;$('model').selectedIndex=4;$('model').onchange();
+};
+loadModel();requestAnimationFrame(frame);
+</script></html>
